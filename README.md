@@ -128,7 +128,23 @@ Not used by the briefing. Kept for the Deep Dive Screener (see below).
 
 Created automatically. One row per day with the day's latest total in the base
 currency; the Mini App's value-over-time chart reads it, so the chart starts
-filling in from the day you install.
+filling in from the day you install. The Cash column is the part of Total Value
+held in Cash rows.
+
+### Cash Flows
+
+Money moved into or out of the portfolio from outside, one row per deposit
+(positive) or withdrawal (negative). With cash held as Cash rows on the
+Portfolio sheet, buying a stock only moves value out of cash, so these rows are
+the only money added or taken out; the Stock Finder dashboard takes them out of
+the portfolio's return. Keep the Cash rows' amounts current after trades.
+
+| Date | Amount | Currency | Amount (Base) | Note |
+|---|---:|---|---:|---|
+| 2026-07-10 | 3165.47 | SGD | 2450.05 | Longbridge deposit |
+
+Amount (Base) is the flow in the base currency on the day; left blank, it's
+converted at today's rate.
 
 ### Logs
 

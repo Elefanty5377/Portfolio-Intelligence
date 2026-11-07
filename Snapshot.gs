@@ -21,7 +21,9 @@ const Snapshot = (() => {
     'Cost Basis',
     'Day Change',
     'Holdings',
-    'By Market'
+    'By Market',
+    // Value of the Cash rows, already included in Total Value
+    'Cash'
   ];
 
   function build(valuedHoldings) {
@@ -156,7 +158,15 @@ const Snapshot = (() => {
   }
 
   function historySheet() {
-    return Utils.getOrCreateSheet(Config.spreadsheet(), Config.all().sheets.history, HISTORY_HEADERS);
+    const sheet = Utils.getOrCreateSheet(Config.spreadsheet(), Config.all().sheets.history, HISTORY_HEADERS);
+    // Sheets made before a column was added get its header
+    const width = HISTORY_HEADERS.length;
+    if (sheet.getLastColumn() < width) sheet.getRange(1, 1, 1, width).setValues([HISTORY_HEADERS]);
+    return sheet;
+  }
+
+  function cashValue(snapshot) {
+    return sum(snapshot.holdings.filter((h) => h.assetClass === 'Cash' && h.valueBase !== null), 'valueBase');
   }
 
   // One row per calendar day (report timezone): later snapshots on the same
@@ -178,7 +188,8 @@ const Snapshot = (() => {
       Utils.round(snapshot.totals.costBasis, 2),
       Utils.round(snapshot.totals.dayChange, 2),
       snapshot.totals.holdings,
-      JSON.stringify(byMarket)
+      JSON.stringify(byMarket),
+      Utils.round(cashValue(snapshot), 2)
     ];
 
     const lastRow = sheet.getLastRow();
@@ -203,19 +214,20 @@ const Snapshot = (() => {
     return value instanceof Date ? Utilities.formatDate(value, tz, 'yyyy-MM-dd') : String(value || '');
   }
 
-  /** [{ date, value, costBasis }] oldest first, for the current base currency only. */
+  /** [{ date, value, costBasis, cash }] oldest first, for the current base currency only. */
   function history() {
     const sheet = historySheet();
     const lastRow = sheet.getLastRow();
     if (lastRow < 2) return [];
     const base = Config.all().baseCurrency;
     const tz = Config.all().reportTimezone || 'UTC';
-    return sheet.getRange(2, 1, lastRow - 1, 5).getValues()
+    return sheet.getRange(2, 1, lastRow - 1, HISTORY_HEADERS.length).getValues()
       .filter((row) => row[0] && row[2] === base)
       .map((row) => ({
         date: dateKey(row[0], tz),
         value: Number(row[3]) || 0,
-        costBasis: Number(row[4]) || 0
+        costBasis: Number(row[4]) || 0,
+        cash: Number(row[8]) || 0
       }))
       .filter((point) => point.value > 0);
   }

@@ -12,7 +12,8 @@ const Config = (() => {
     portfolio: 'Portfolio',
     watchlist: 'Watchlist',
     logs: 'Logs',
-    history: 'Portfolio History'
+    history: 'Portfolio History',
+    flows: 'Cash Flows'
   });
 
   const DEFAULTS = Object.freeze({

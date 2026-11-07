@@ -102,6 +102,7 @@ const MiniApp = (() => {
     return {
       snapshot,
       history: Utils.safeCall('history read', [], () => Snapshot.history()),
+      flows: Utils.safeCall('cash flows read', [], () => CashFlows.list()),
       briefing: Utils.safeCall('briefing read', null, () => Briefing.latest()),
       ageSeconds: Math.round(Snapshot.ageSeconds(snapshot)),
       timezone: Config.all().reportTimezone || 'UTC'
