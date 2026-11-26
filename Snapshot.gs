@@ -25,6 +25,20 @@ const Snapshot = (() => {
     // Value of the Cash rows, already included in Total Value
     'Cash'
   ];
+  // History rows are dated by the New York calendar day. The last hourly
+  // snapshot of a New York day is taken after the 4pm close, so each row ends
+  // up holding that day's closing value and move. (Dating rows in Singapore
+  // time let a snapshot ~1 hour into the next US session overwrite the close.)
+  const HISTORY_TZ = 'America/New_York';
+
+  /** New York date of the newest quote among priced, non-cash holdings. */
+  function marketDate(priced) {
+    const times = priced
+      .filter((h) => h.assetClass !== 'Cash' && h.marketTime)
+      .map((h) => new Date(h.marketTime).getTime())
+      .filter((t) => t > 0);
+    return times.length ? Utilities.formatDate(new Date(Math.max.apply(null, times)), HISTORY_TZ, 'yyyy-MM-dd') : null;
+  }
 
   function build(valuedHoldings) {
     const baseCurrency = Config.all().baseCurrency;
@@ -37,10 +51,15 @@ const Snapshot = (() => {
     const valueWithCost = sum(withCost, 'positionValueBase');
     const dayChange = sum(priced, 'dayChangeBase');
     const previousValue = totalValue - dayChange;
+    const now = new Date();
 
     return {
       version: 1,
-      generatedAt: new Date().toISOString(),
+      generatedAt: now.toISOString(),
+      // The history row this snapshot belongs to (see appendHistory)
+      historyDate: Utilities.formatDate(now, HISTORY_TZ, 'yyyy-MM-dd'),
+      // The latest trading day the quotes come from, in New York time
+      marketDate: marketDate(priced),
       baseCurrency,
       totals: {
         value: totalValue,
@@ -169,15 +188,19 @@ const Snapshot = (() => {
     return sum(snapshot.holdings.filter((h) => h.assetClass === 'Cash' && h.valueBase !== null), 'valueBase');
   }
 
-  // One row per calendar day (report timezone): later snapshots on the same
-  // day overwrite that day's row, so the chart shows daily closes rather than
-  // being dominated by hourly noise.
+  // One row per New York calendar day: later snapshots on the same day
+  // overwrite that day's row, so it ends on the closing value rather than an
+  // intraday one. On weekends and market holidays the row repeats the last
+  // close with a Day Change of 0, since nothing traded that day.
   function appendHistory(snapshot) {
     if (!snapshot.totals.value) return;
     const sheet = historySheet();
-    const tz = Config.all().reportTimezone || 'UTC';
+    const tz = HISTORY_TZ;
     const now = new Date(snapshot.generatedAt);
     const dateLabel = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+    const traded = snapshot.marketDate
+      ? snapshot.marketDate === dateLabel
+      : ['Sat', 'Sun'].indexOf(Utilities.formatDate(now, tz, 'EEE')) === -1;
     const byMarket = {};
     snapshot.byMarket.forEach((m) => { byMarket[m.name] = Utils.round(m.value, 2); });
     const row = [
@@ -186,7 +209,7 @@ const Snapshot = (() => {
       snapshot.baseCurrency,
       Utils.round(snapshot.totals.value, 2),
       Utils.round(snapshot.totals.costBasis, 2),
-      Utils.round(snapshot.totals.dayChange, 2),
+      traded ? Utils.round(snapshot.totals.dayChange, 2) : 0,
       snapshot.totals.holdings,
       JSON.stringify(byMarket),
       Utils.round(cashValue(snapshot), 2)
@@ -195,6 +218,9 @@ const Snapshot = (() => {
     const lastRow = sheet.getLastRow();
     if (lastRow > 1) {
       const last = sheet.getRange(lastRow, 1, 1, 3).getValues()[0];
+      // Never write a day older than the newest row (e.g. around a change of
+      // the timezone rows are dated in).
+      if (dateKey(last[0], tz) > dateLabel) return;
       if (dateKey(last[0], tz) === dateLabel && last[2] === snapshot.baseCurrency) {
         writeRow(sheet, lastRow, row);
         return;
@@ -220,7 +246,7 @@ const Snapshot = (() => {
     const lastRow = sheet.getLastRow();
     if (lastRow < 2) return [];
     const base = Config.all().baseCurrency;
-    const tz = Config.all().reportTimezone || 'UTC';
+    const tz = HISTORY_TZ;
     return sheet.getRange(2, 1, lastRow - 1, HISTORY_HEADERS.length).getValues()
       .filter((row) => row[0] && row[2] === base)
       .map((row) => ({

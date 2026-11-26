@@ -512,7 +512,7 @@
     var pts = (state.data.history || []).slice();
     var snap = state.data.snapshot;
     // Make sure the live total is the last point even if today's row isn't written yet.
-    var today = snap.generatedAt.slice(0, 10);
+    var today = snap.historyDate || snap.generatedAt.slice(0, 10);
     if (!pts.length || pts[pts.length - 1].date < today) pts.push({ date: today, value: snap.totals.value });
     else pts[pts.length - 1] = { date: pts[pts.length - 1].date, value: snap.totals.value };
     var range = RANGES.filter(function (r) { return r.key === state.range; })[0] || RANGES[1];

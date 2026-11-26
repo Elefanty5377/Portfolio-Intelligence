@@ -96,6 +96,7 @@ const MarketData = (() => {
       price,
       priceSource,
       dailyChangePercent,
+      marketTime: quote.marketTime || null,
       volume: quote.volume || metrics.volume,
       marketCap: profile.marketCap || metrics.marketCap,
       peRatio: metrics.peRatio,
@@ -200,7 +201,8 @@ const FinnhubProvider = (() => {
       high: data.h || null,
       low: data.l || null,
       previousClose: data.pc || null,
-      volume: data.v || null
+      volume: data.v || null,
+      marketTime: data.t ? new Date(data.t * 1000).toISOString() : null
     };
   }
 
